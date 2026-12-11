@@ -11,6 +11,11 @@ if (!agent?.match(npmVersionRegEx)) {
   process.exit(1)
 }
 
+// The Release workflow publishes with npm and has nobody to answer the prompt
+if (process.env.CI) {
+  process.exit(0)
+}
+
 (async () => {
 
   const rl = readline.createInterface({ input, output })
@@ -20,6 +25,6 @@ if (!agent?.match(npmVersionRegEx)) {
 
   if (answer?.toLowerCase() !== 'y') {
     console.log('You must use `npm` (and not `yarn`) for this command.')
-    process.exit()
+    process.exit(1)
   }
 })()

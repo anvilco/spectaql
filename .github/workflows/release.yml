@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+concurrency: ${{ github.workflow }}-${{ github.ref }}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      id-token: write # required for npm OIDC trusted publishing
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'yarn'
+
+      # OIDC trusted publishing requires npm >= 11.5.1. Not npm 12: its
+      # `npm info --json` returns an array, which @changesets/cli 2.31 reads as
+      # "never published", so it re-publishes and fails the run.
+      - name: Update npm
+        run: npm install -g npm@11
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      # With pending changesets, opens or updates the "Version Packages" PR.
+      # Once that PR merges, publishes to npm (prepack builds the package),
+      # then pushes the git tag and creates the GitHub release.
+      - name: Create release PR or publish
+        uses: changesets/action@v1
+        with:
+          version: yarn version-packages
+          publish: yarn release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -264,6 +264,18 @@ Testing is powered by [Mocha](https://mochajs.org/)/[Chai](http://chaijs.com/) a
 
 Run `npm test` on the repository to start the automated tests.
 
+### Releasing
+
+Releases are automated with [Changesets](https://github.com/changesets/changesets). If your PR changes what ships in the package, add a changeset to it:
+
+```sh
+yarn changeset
+```
+
+Pick the bump type (patch, minor or major), write a line for the changelog, and commit the generated file in `.changeset/`. Changes that don't affect the published package, such as CI, docs or lockfile-only dependency bumps, don't need one.
+
+Once changesets land on `main`, the Release workflow opens a "Version Packages" PR that bumps the version and updates `CHANGELOG.md`. Merging that PR publishes to npm and creates the GitHub release.
+
 ## Caveats
 
 While it's very robust, SpectaQL is still quite new and is evolving. It's likely that there will be some bugs, breaking-changes, and other odd things until things harden up a bit more over usage and time. Please keep this in mind.
