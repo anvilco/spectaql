@@ -420,7 +420,8 @@ export function generateIntrospectionTypeExample({
     extensions,
   }
 
-  const fields = type.fields || type.inputFields
+  // Input types keep their fields in inputFields; an introspection response may send "fields": [] for them
+  const fields = type.kind === 'INPUT_OBJECT' ? type.inputFields : type.fields
   // No fields? Just a Scalar then, so return a single value.
   if (!fields) {
     return generateIntrospectionReturnTypeExample(

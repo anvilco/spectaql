@@ -2,6 +2,12 @@ const rewire = require('rewire')
 
 const common = rewire('dist/lib/common')
 
+const {
+  loadSchemaFromSDLFile,
+  introspectionResponseFromSchema,
+} = require('dist/spectaql/graphql-loaders')
+const { pathToComplexSchema } = require('test/helpers')
+
 describe('common', function () {
   let SPECIAL_TAG
   let QUOTE_TAG
@@ -236,6 +242,33 @@ describe('common', function () {
           { extensions: { graphqlScalarExamples: false } }
         )
       ).not.to.throw()
+    })
+  })
+
+  describe('generateIntrospectionTypeExample', function () {
+    const { generateIntrospectionTypeExample } = common
+
+    it('uses inputFields for an INPUT_OBJECT whose fields is an empty array', function () {
+      const { schema } = loadSchemaFromSDLFile({
+        pathToFile: pathToComplexSchema,
+        spectaqlDirectiveOptions: { enable: true },
+      })
+      const introspectionResponse = introspectionResponseFromSchema({ schema })
+      const filterInput = introspectionResponse.__schema.types.find(
+        (type) => type.name === 'FilterInput'
+      )
+      // An introspection response may send "fields": [] instead of null for input types
+      filterInput.fields = []
+      filterInput.inputFields.find(
+        (field) => field.name === 'anotherField'
+      ).example = 'Metadata example'
+
+      const example = generateIntrospectionTypeExample({
+        type: filterInput,
+        introspectionResponse,
+      })
+      expect(example).to.include({ anotherField: 'Metadata example' })
+      expect(example).to.have.property('episodeEnum')
     })
   })
 
