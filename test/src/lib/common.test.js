@@ -237,6 +237,18 @@ describe('common', function () {
         )
       ).not.to.throw()
     })
+
+    it('wraps an example in every list unless it is already an array', function () {
+      const ofType = { kind: 'LIST', ofType: { kind: 'SCALAR', name: 'Int' } }
+      const exampleFor = (example) =>
+        generateIntrospectionReturnTypeExample({
+          thing: { example },
+          originalType: { kind: 'LIST', ofType },
+        })
+
+      expect(exampleFor(1)).to.eql([[1]])
+      expect(exampleFor([1, 2])).to.eql([1, 2])
+    })
   })
 
   describe('printSchema', function () {
