@@ -10,7 +10,7 @@ import {
 } from '../spectaql/graphql-hl'
 import { analyzeTypeIntrospection } from '../spectaql/type-helpers'
 import { isUndef, firstNonUndef } from '../spectaql/utils'
-import { Microfiber as IntrospectionManipulator } from 'microfiber'
+import { KINDS, Microfiber as IntrospectionManipulator } from 'microfiber'
 import { getExampleForGraphQLScalar } from '../themes/default/helpers/graphql-scalars'
 
 // Configure highlight.js
@@ -324,7 +324,6 @@ export function introspectionQueryOrMutationToResponse({
     introspectionManipulator ||
     new IntrospectionManipulator(introspectionResponse)
 
-  const { isArray } = analyzeTypeIntrospection(field.type)
   const underlyingTypeDefinition = introspectionManipulator.getType(
     IntrospectionManipulator.digUnderlyingType(field.type)
   )
@@ -361,7 +360,18 @@ export function introspectionQueryOrMutationToResponse({
     return acc
   }, {})
 
-  return isArray ? [exampleObject] : exampleObject
+  return wrapInLists(exampleObject, field.type)
+}
+
+// Wrap an example in one array for every LIST in the type
+function wrapInLists(example, type) {
+  if (type.kind === KINDS.NON_NULL) {
+    return wrapInLists(example, type.ofType)
+  }
+  if (type.kind === KINDS.LIST) {
+    return [wrapInLists(example, type.ofType)]
+  }
+  return example
 }
 
 function generateIntrospectionReturnTypeExample(
@@ -396,14 +406,7 @@ function generateIntrospectionReturnTypeExample(
     example = addSpecialTags(resolvedTypeDefinition.name)
   }
 
-  const {
-    // underlyingType,
-    // isRequired,
-    isArray,
-    // itemsRequired,
-  } = analyzeTypeIntrospection(originalType)
-
-  return isArray && !Array.isArray(example) ? [example] : example
+  return Array.isArray(example) ? example : wrapInLists(example, originalType)
 }
 
 export function generateIntrospectionTypeExample({

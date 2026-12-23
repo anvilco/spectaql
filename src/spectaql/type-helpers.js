@@ -97,22 +97,18 @@ export function analyzeTypeIntrospection(type) {
 }
 
 export function introspectionTypeToString(type, { joiner = '' } = {}) {
-  const { underlyingType, isRequired, isArray, itemsRequired } =
-    analyzeTypeIntrospection(type)
+  return getTypePieces(type).join(joiner)
+}
 
-  const pieces = [underlyingType.name]
-  if (isArray) {
-    if (itemsRequired) {
-      pieces.push('!')
-    }
-    pieces.unshift('[')
-    pieces.push(']')
+// Walk through every LIST/NON_NULL wrapper so that nested lists are preserved
+function getTypePieces(type) {
+  if (type.kind === KINDS.NON_NULL) {
+    return [...getTypePieces(type.ofType), '!']
   }
-  if (isRequired) {
-    pieces.push('!')
+  if (type.kind === KINDS.LIST) {
+    return ['[', ...getTypePieces(type.ofType), ']']
   }
-
-  return pieces.join(joiner)
+  return [type.name]
 }
 
 export function isReservedType(type) {
