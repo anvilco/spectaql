@@ -328,10 +328,17 @@ export function addExamples(args = {}) {
     }
 
     for (const field of type.fields || []) {
-      // Don't add examples to fields on the Query or Mutation types...because they are actually
-      // queries or mutations, and we don't support that.
       if (!isQueryOrMutationOrSubscription) {
         handleExamples({ type, field })
+      } else if (
+        analyzeTypeIntrospection(field.type).underlyingType.kind ===
+        KINDS.SCALAR
+      ) {
+        // Keep generated responses as the fallback for operations without metadata.
+        const example = getExistingExample(field)
+        if (!isUndef(example)) {
+          field.example = example
+        }
       }
 
       for (const arg of field.args || []) {
