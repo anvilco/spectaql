@@ -17,6 +17,7 @@ import {
 } from 'dist/spectaql/augmenters'
 
 import { KINDS } from 'microfiber'
+import { introspectionQueryOrMutationToResponse } from 'dist/lib/common'
 
 describe('augmenters', function () {
   def(
@@ -1048,13 +1049,13 @@ describe('augmenters', function () {
         }).example
       ).to.eql($.processedExample)
 
-      // ...queries and mutations DO NOT
-      expect($.introspectionManipulator.getQuery({ name: 'myQuery' }))
-        .be.an('object')
-        .that.does.not.have.any.keys('example')
-      expect($.introspectionManipulator.getMutation({ name: 'myMutation' }))
-        .be.an('object')
-        .that.does.not.have.any.keys('example')
+      // Scalar responses use examples on the operation, not just on its arguments.
+      expect(
+        $.introspectionManipulator.getQuery({ name: 'myQuery' }).example
+      ).to.eql($.processedExample)
+      expect(
+        $.introspectionManipulator.getMutation({ name: 'myMutation' }).example
+      ).to.eql($.processedExample)
 
       // Arguments on all things have an example
       expect(
@@ -1079,6 +1080,40 @@ describe('augmenters', function () {
         }).example
       ).to.eql($.processedExample)
     }
+
+    context('scalar operation responses', function () {
+      def(
+        'schemaSDL',
+        () => `
+        type Query { status: Boolean }
+        type Mutation { myMutation: Boolean! }
+      `
+      )
+      def('metadata', () => ({
+        OBJECT: {
+          Mutation: {
+            fields: { myMutation: { metadata: { example: false } } },
+          },
+        },
+      }))
+
+      it('keeps an explicit false value for a non-null Boolean mutation', function () {
+        const { introspectionManipulator } = $.result
+        const field = introspectionManipulator.getMutation({
+          name: 'myMutation',
+        })
+        expect(field.example).to.equal(false)
+        expect(
+          introspectionManipulator.getQuery({ name: 'status' })
+        ).not.to.have.property('example')
+        expect(
+          introspectionQueryOrMutationToResponse({
+            field,
+            introspectionManipulator,
+          })
+        ).to.equal(false)
+      })
+    })
 
     context('"example" is in metadata', function () {
       def('example', 'fooey')
