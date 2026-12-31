@@ -1,7 +1,7 @@
 import isEmpty from 'lodash/isEmpty'
 import set from 'lodash/set'
 
-import { DirectiveLocation } from 'graphql'
+import { DirectiveLocation, GraphQLString, getNullableType } from 'graphql'
 
 import { mapSchema, getDirective, MapperKind } from '@graphql-tools/utils'
 
@@ -21,18 +21,30 @@ const MICROFIBER_OPTIONS = Object.freeze({
 })
 
 /** attempt to parse one example value */
-function parseExample(val) {
+function parseExample(val, type) {
+  let example
   try {
-    return JSON.parse(val)
+    example = JSON.parse(val)
   } catch {
     return String(val)
   }
+
+  // The example for a String must stay a String, even when it looks like some other JSON value
+  if (
+    example !== null &&
+    typeof example !== 'string' &&
+    getNullableType(type) === GraphQLString
+  ) {
+    return String(val)
+  }
+
+  return example
 }
 
 const OPTION_TO_CONVERTER_FN = {
   undocumented: (val) => val === true || val === 'true',
   documented: (val) => val === true || val === 'true',
-  example: (val) => parseExample(val),
+  example: (val, type) => parseExample(val, type),
   examples: (vals) => JSON.parse(vals),
 }
 
@@ -67,10 +79,10 @@ export function generateOptionsSdl({
   return `input ${optionsTypeName} { key: String!, value: String! }`
 }
 
-function processDirective(directive) {
+function processDirective(directive, type) {
   return (directive?.options || []).reduce((acc, { key: option, value }) => {
     if (OPTION_TO_CONVERTER_FN[option]) {
-      acc[option] = OPTION_TO_CONVERTER_FN[option](value)
+      acc[option] = OPTION_TO_CONVERTER_FN[option](value, type)
     }
     return acc
   }, {})
@@ -120,7 +132,7 @@ export function generateSpectaqlDirectiveSupport({
 
     if (!isEmpty(directive)) {
       directables.push({
-        directive: processDirective(directive),
+        directive: processDirective(directive, config.type),
         config,
         fieldName,
         typeName,
