@@ -21,6 +21,7 @@ describe('interpolation', function () {
     def('env', () => ({
       SOME_VAR: 'it worked',
       URL_VAR: 'https://something.org',
+      DOLLAR_VAR: "pa$$-$&-$'-$`-$",
     }))
 
     it('substitutes things from the environment', function () {
@@ -99,6 +100,51 @@ describe('interpolation', function () {
         },
         substituteUrlDefault: 'http://example.com',
         substituteUrlPresent: 'https://something.org',
+      })
+    })
+
+    it('leaves a dollar sign that has no variable name after it', function () {
+      const obj = {
+        price: 'From 5$ a month',
+        code: 'Use $.ajax() or $(el)',
+        regex: '^[a-z]+$',
+        alone: '$',
+        double: '$$',
+        emptyBraces: '${}',
+        before: '5$ for ${spectaqltest_SOME_VAR}',
+        after: '${spectaqltest_SOME_VAR} for 5$',
+        escaped: '5\\$',
+      }
+
+      expect(interpolation.substituteEnvOnObject(obj)).to.deep.equal({
+        price: 'From 5$ a month',
+        code: 'Use $.ajax() or $(el)',
+        regex: '^[a-z]+$',
+        alone: '$',
+        double: '$$',
+        emptyBraces: '${}',
+        before: '5$ for it worked',
+        after: 'it worked for 5$',
+        escaped: '5$',
+      })
+    })
+
+    it('keeps the dollar signs in the value of a variable or a default', function () {
+      const obj = {
+        fromEnv: 'Bearer ${spectaqltest_DOLLAR_VAR}!',
+        fromEnvNoBraces: 'Bearer $spectaqltest_DOLLAR_VAR!',
+        fromDefault: '${spectaqltest_SOME_NON_EXISTENT_VAR:-5$}',
+        fromDefaultDouble:
+          'costs ${spectaqltest_SOME_NON_EXISTENT_VAR:-$$} now',
+        escaped: '\\${X:-$&}',
+      }
+
+      expect(interpolation.substituteEnvOnObject(obj)).to.deep.equal({
+        fromEnv: "Bearer pa$$-$&-$'-$`-$!",
+        fromEnvNoBraces: "Bearer pa$$-$&-$'-$`-$!",
+        fromDefault: '5$',
+        fromDefaultDouble: 'costs $$ now',
+        escaped: '${X:-$&}',
       })
     })
   })

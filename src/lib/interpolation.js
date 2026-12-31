@@ -37,6 +37,11 @@ export function substituteEnv(valueIn) {
       replacePart = parts[0]
       value = replacePart.replace('\\$', '$')
     } else {
+      // A `$` with no variable name after it (as in "5$") is not a substitution
+      if (!parts[2]) {
+        return newValue
+      }
+
       const keyParts = parts[2].split(':-')
       const key = keyParts[0]
       const defaultValue = keyParts[1] || ''
@@ -57,6 +62,8 @@ export function substituteEnv(valueIn) {
       value = substituteEnv(value)
     }
 
-    return newValue.replace(replacePart, value)
+    // A function, so that `$$`, `$&` and the like in the value are not read as
+    // replacement patterns
+    return newValue.replace(replacePart, () => value)
   }, valueIn)
 }
